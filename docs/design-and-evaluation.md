@@ -133,8 +133,11 @@ See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mc
 | Deployment | Streamlit Community Cloud; same-service MCP stdio subprocess
 
 ## CI/CD
-* CI is implmeneted using GitHub actions which validates the commited code onto the branch through automated linteing and testing accross Windows and Ubuntu. Succeccful checks allows the changes to be merged into the protected main branch.Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud
+* CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu. Succesful checks allows the changes to be merged into the protected main branch.
+  * There are two distinct testing workflows set up: automated CI testing and manually triggered live evaluation.
+    * The live evaluation is used to separate the dependency on an external LLM provider, which introduces rate limits, nondeterministic responses, and potential API failures. This helps manage the LLM usage which is limited due to using free-tier resourcesOnce the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud
 * 
+
 * 
 ## Reasoning for Design Decisions
 - **Orchestration:** existing typed Python agent and session bridge fit Streamlit's synchronous

@@ -132,7 +132,10 @@ See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mc
 | CI/CD | GitHub Actions |
 | Deployment | Streamlit Community Cloud; same-service MCP stdio subprocess
 
-
+## CI/CD
+* CI is implmeneted using GitHub actions which validates the commited code onto the branch through automated linteing and testing accross Windows and Ubuntu. Succeccful checks allows the changes to be merged into the protected main branch.Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud
+* 
+* 
 ## Reasoning for Design Decisions
 - **Orchestration:** existing typed Python agent and session bridge fit Streamlit's synchronous
   request handling. One long-lived MCP subprocess/session avoids per-tool initialization.

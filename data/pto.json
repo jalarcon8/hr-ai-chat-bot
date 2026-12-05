@@ -4,6 +4,11 @@
     "available_hours": 80,
     "as_of": "2026-01-01"
   },
+    {
+    "employee_id": "SYN-002",
+    "available_hours": 4,
+    "as_of": "2026-01-01"
+  },
   {
     "employee_id": "SYN-003",
     "available_hours": 0,

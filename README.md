@@ -6,7 +6,6 @@ This project develops an AI-powered HR chatbot as part of the Quantic AI Enginee
 
 The application uses a fictional company's HR policies and synthetic employee data to demonstrate grounded question answering, tool integration, and automated workflows.
 
-The project prioritizes a lightweight, modular architecture that satisfies the assignment requirements without unnecessary complexity.
 
 ## Deployment and final delivery status
 
@@ -39,101 +38,10 @@ Delivery documents:
 [demo/submission checklist](docs/demo-checklist.md),
 and [requirements traceability](docs/requirements/traceability.md).
 
-## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Programming language | Python |
-| User interface | Streamlit |
-| AI orchestration | Python with LLM tool calling |
-| Document retrieval | RAG with FAISS |
-| Embeddings | Sentence Transformers |
-| Tool integration | FastMCP |
-| Employee data | Synthetic JSON |
-| Testing | pytest |
-| CI/CD | GitHub Actions |
-| Deployment | Streamlit Community Cloud; same-service MCP stdio subprocess |
+## System Architecture and Technology Stack
+See [design and evaluation](docs/design-and-evaluation.md)
 
-## Feature Roadmap
-
-Development is organized into six sequential features:
-
-| ID | Feature | Description |
-|---|---|---|
-| F001 | HR Policy RAG | Document ingestion, embeddings, retrieval, and cited responses |
-| F002 | MCP Tool Integration | MCP server/client, policy tools, and synthetic employee data |
-| F003 | Agent Orchestration | Dynamic tool selection, multi-step execution, and guardrails |
-| F004 | HR Agentic Workflows | PTO and remote-work eligibility workflows |
-| F005 | Chat Interface | Streamlit-based conversational interface |
-| F006 | Deployment, CI/CD & Evaluation | Automated testing, deployment, performance evaluation, and documentation |
-
-The detailed feature definitions, dependencies, and completion criteria are maintained in `docs/feature-roadmap.md`.
-
-## Development Methodology
-
-The project follows a **specification-driven development methodology using GitHub Spec Kit v1.0.4**.
-
-Each feature progresses through the Spec Kit workflow:
-
-1. **Specify** — Define feature requirements and acceptance criteria.
-2. **Clarify** — Resolve ambiguities in the specification.
-3. **Plan** — Establish the technical implementation approach.
-4. **Tasks** — Generate implementation and verification tasks.
-5. **Analyze** — Validate consistency and requirements coverage.
-6. **Implement** — Develop and test the feature.
-
-Features are developed incrementally, with review checkpoints before implementation.
-
-## Customized Spec Kit Workflow
-
-The standard Spec Kit workflow has been extended with project-specific requirements governance to maintain alignment with the Quantic assignment.
-
-Three documents provide project-wide guidance:
-
-| Document | Purpose |
-|---|---|
-| `.specify/memory/constitution.md` | Defines architectural principles, development constraints, and quality standards |
-| `docs/feature-roadmap.md` | Defines feature scope, dependencies, and implementation sequence |
-| `docs/requirements/traceability.md` | Maps assignment requirements (`QR-###`) to features and tracks implementation and verification |
-
-A shared integration document, `.specify/memory/requirements-integration.md`, defines how these references are used throughout development.
-
-Five Spec Kit skills in `.github/skills/` have been targeted for customization:
-
-- **speckit-specify:** Incorporates roadmap scope and assigned requirements into feature specifications.
-- **speckit-plan:** Maps requirements to technical design decisions.
-- **speckit-tasks:** Ensures requirements have corresponding implementation and verification tasks.
-- **speckit-analyze:** Validates coverage against the roadmap and traceability matrix.
-- **speckit-implement:** Checks completed work against requirements and reports verification evidence.
-
-These customizations are intended to preserve requirements traceability from the original assignment through specification, implementation, and testing.
-
-The coding agent follows the shared integration instructions, while requirements coverage and changes to project-level governance documents remain subject to review and approval.
-
-## Requirements Traceability
-
-Assignment requirements are assigned unique `QR-###` identifiers and mapped to their corresponding features.
-
-Each requirement is tracked through four statuses:
-
-**Not Started → In Progress → Implemented → Verified**
-
-A requirement is considered Verified only when supporting test results or other verification evidence are available.
-
-The original Quantic assignment document remains the authoritative source for mandatory project requirements.
-
-## Development Principles
-
-- Prioritize fulfillment of the Quantic assignment requirements.
-- Use a Python-first, modular architecture.
-- Minimize unnecessary frameworks, infrastructure, and dependencies.
-- Ground HR policy answers in retrieved documents with citations.
-- Use MCP-compliant tool interactions and synthetic employee data.
-- Include automated testing, evaluation, and reproducible deployment.
-- Maintain human review checkpoints throughout development.
-- Preserve requirements traceability across all six features.
-
-This approach combines Spec Kit's structured feature development process with project-level planning and requirements verification, providing a controlled path from assignment requirements to a tested, deployable AI application.
 
 ## Local configuration and tests
 
@@ -173,70 +81,8 @@ do not establish live answer correctness. Existing hosted Windows/Ubuntu checks 
 the code baseline; final documentation/evidence changes require their own protected-main
 review and CI. See the [final report](evaluation/final-report.md) for precise evidence scope.
 
-Feature 003 returns an unsent email proposal with an `action_id` and `pending_action`. Pass both
-back to `confirm_action` on the same `HRAgent` instance with an explicit boolean confirmation.
-The proposal is not stored; restarting or replacing the agent requires a new proposal. Set
-`AGENT_TRACE_PATH` to persist sanitized agent traces locally; trace write failures are errors.
 
-### Feature 005: Local Streamlit chat
-
-From the project root, start the browser interface:
-
-```powershell
-.\.venv\Scripts\python -m streamlit run src\hr_app\app.py
-```
-
-Ask a policy question or select the PTO or remote-work sample prompt. Provide a synthetic
-employee ID in the sidebar for employee-specific requests; IDs in message text are not treated
-as authoritative context. Use **Check MCP health** to render JSON app/MCP status; the probe
-performs MCP discovery only. Draft confirmation and cancellation reuse the session's agent and
-never send email. See [the F005 quickstart](specs/005-chat-interface/quickstart.md) for
-validation evidence and limitations.
-
-For real synthetic data use sidebar ID **SYN-001** (80 PTO hours as of 2026-01-01);
-older `TEST-*` IDs belong to isolated tests, not the deployed dataset. The tracked app
-entry point is `src/hr_app/app.py`; no root-level `app.py` wrapper exists.
-
-### F006 deployment and evaluation
-
-Community Cloud uses Python 3.11, protected `main`, the app path above, the checked-in
-`.hr_rag_index` generation and `GROQ_API_KEY` in host Secrets. The UI bridges that secret
-to the existing environment-backed provider without overwriting an explicit process value.
-No separately hosted MCP URL or database is needed. An idle/restarted service and first
-embedding-model load may delay the first request; no hosted cold-start duration was measured.
-
-Use the [deployment record](docs/deployed.md) for configuration, the health-equivalent JSON
-and known limitations. The [F006 runbook](specs/006-deployment-ci-cd-evaluation/quickstart.md)
-retains historical evaluation commands for reproducibility, not authorization to rerun them.
-Original partial results and separate per-run evidence remain in `evaluation/`; never
-overwrite them or pool diagnostics into suite metrics. The latest hosted EVAL-003 diagnostic
-returned an employee-ID clarification without executing a tool: an operational completion,
-not a passing policy answer. No extra Groq requests are needed to inspect these artifacts.
-
-## Feature 001: Local HR Policy RAG
-
-F001 provides a synchronous Python interface over the fictional Markdown and TXT policies in
-`corpus/`. It builds a versioned local FAISS index, retrieves top-k passages, and returns
-claim-level citations and exact source snippets. MCP, employee records, web UI, and deployment
-are outside this feature.
-
-### Setup and configuration
-
-Use Python 3.11. From the project root:
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m pip install -e .
-.\.venv\Scripts\python -m pytest
-```
-
-The embedding model `sentence-transformers/all-MiniLM-L6-v2` is downloaded on first use and
-requires network access unless already cached. Embedding runs locally on CPU. Live answer
-generation uses Groq and requires network access, quota, and `GROQ_API_KEY`; routine tests use
-deterministic doubles and require no provider key.
-
-Optional environment settings:
+### Optional environment settings
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -251,90 +97,6 @@ Optional environment settings:
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | Standalone F001 generator default; the deployed agent defaults to `openai/gpt-oss-20b` |
 | `GROQ_API_KEY` | unset | Required only for live Groq generation |
 
-### Build and ask a policy question
-
-```python
-from hr_rag import (
-    ChunkingConfig,
-    GroqGenerator,
-    SentenceTransformerEmbedder,
-    answer_question,
-    build_index,
-)
-
-embedder = SentenceTransformerEmbedder("sentence-transformers/all-MiniLM-L6-v2")
-settings = ChunkingConfig(max_tokens=200, overlap_tokens=30)
-build_index(
-    ".hr_rag_index",
-    corpus_dir="corpus",
-    embedder=embedder,
-    chunking_config=settings,
-)
-result = answer_question(
-    "How many floating holidays does an eligible full-time employee receive?",
-    ".hr_rag_index",
-    embedder=embedder,
-    generator=GroqGenerator(),
-    k=5,
-)
-for claim in result.claims:
-    print(claim.text)
-    for citation_id in claim.citation_ids:
-        citation = next(item for item in result.citations if item.chunk_id == citation_id)
-        print(citation.document_id, citation.section, citation.snippet)
-```
-
-`build_index` creates a complete generation and atomically activates it only after successful
-validation. Rebuilds fully replace the active corpus view, so removed sources are not retrievable;
-failed builds leave the previous generation active. Operational failures raise typed exceptions
-instead of being returned as unsupported answers. See
-`specs/001-HR_Policy_RAG/contracts/python-interface.md` for the public contracts and
-`specs/001-HR_Policy_RAG/quickstart.md` for acceptance checks.
-
-### F001 validation status
-
-At the earlier F001 checkpoint, a clean Windows Python 3.11 virtual environment installed the pinned dependencies from
-`requirements.txt` and the project in editable mode; `python -m pytest -q` completed with
-**48 passed in 1.75s** using FAISS 1.10.0, NumPy 1.26.4, and pytest 8.3.4. Linux installation/tests were unverified at that checkpoint; subsequent F006 hosted CI
-passed on Ubuntu and Windows. This historical F001 validation record did not
-include live Sentence Transformers/Groq inference. Deterministic tests verify structure, provenance, rebuild
-behavior, and error handling; semantic support must still be checked in the documented
-acceptance review or an opt-in provider smoke test.
-
-## Feature 002: MCP tools
-
-The implemented developer client starts one FastMCP server as a subprocess over MCP stdio.
-Discovery and calls cross that protocol boundary; the implemented F003 agent uses the same
-client via `AgentSession`. Stdio keeps the integration within a single service without a separate
-network listener. The server delegates search and section lookup to F001's active index, employee
-and PTO lookup to fictional `data/employees.json` and `data/pto.json`, bounded compliance to
-the evidence verifier, and email drafting to a deterministic template. Drafts are not sent or
-stored. The six names, descriptions, input schemas and result envelopes are in the
-[MCP contract](specs/002-mcp-tool-integration/contracts/mcp-tools.md).
-
-Search results are ranked **candidate** evidence, not proof that a passage answers a question.
-Results include source IDs, excerpts and generation metadata. Missing records or sections return
-`not_found`; insufficient compliance facts or verified evidence return `indeterminate`.
-
-### Local discovery and invocation
-
-From the project root, install Python 3.11 and `.[dev]` as in the
-[quickstart](specs/002-mcp-tool-integration/quickstart.md). For policy calls, build the F001
-index with the setup above and use the same embedding configuration. Initial model download
-may require network access; the employee example below does not require the index or model.
-The client launches `python -m hr_mcp.server`; to run the server directly for an MCP client,
-use that module as a stdio subprocess, not as an HTTP service.
-
-```powershell
-.\.venv\Scripts\python -m hr_mcp.client --discover
-.\.venv\Scripts\python -m hr_mcp.client --example lookup_employee_profile
-```
-
-The example sends `{"employee_id": "SYN-001"}` and its `structuredContent` contains
-`status: "found"` and the fictional Alex Example employee profile. The quickstart lists
-examples for all six tools, Linux equivalents, and a separate deterministic credential-free
-test setup. The client forwards the nonsecret `HR_RAG_*` settings listed above and defaults
-to a five-minute call timeout (`MCPClient(call_timeout=...)` configures it).
 
 ### Safety, traces and compliance
 
@@ -366,12 +128,70 @@ The [verification record](specs/002-mcp-tool-integration/quickstart.md) distingu
 synthetic evidence from clean-install, Linux, production approval and deployment acceptance.
 F006 owns deployment, costs, quotas and final project-wide submission checks.
 
-### F002 historical validation status
+## Note on Speckit and Modified Development Process
 
-On Windows 11, a clean Python 3.11.9 environment installed a project snapshot and passed
-306 tests with no skips and Ruff. The isolated synthetic MCP check passed. A cached real model
-built the standard index, but the live policy-search example timed out; see the
-[detailed results](specs/002-mcp-tool-integration/quickstart.md). Subsequent F006 hosted
-Windows/Ubuntu matrix checks passed. The local production-index policy-search timeout
-remains unresolved; successful hosted policy-search evidence and its limits are in the
-[final report](evaluation/final-report.md).
+### Development Methodology
+
+The project follows a **specification-driven development methodology using GitHub Spec Kit v1.0.4**.
+
+Each feature progresses through the Spec Kit workflow:
+
+1. **Specify** — Define feature requirements and acceptance criteria.
+2. **Clarify** — Resolve ambiguities in the specification.
+3. **Plan** — Establish the technical implementation approach.
+4. **Tasks** — Generate implementation and verification tasks.
+5. **Analyze** — Validate consistency and requirements coverage.
+6. **Implement** — Develop and test the feature.
+
+Features are developed incrementally, with review checkpoints before implementation.
+
+### Customized Spec Kit Workflow
+
+The standard Spec Kit workflow has been extended with project-specific requirements governance to maintain alignment with the Quantic assignment.
+
+Three documents provide project-wide guidance:
+
+| Document | Purpose |
+|---|---|
+| `.specify/memory/constitution.md` | Defines architectural principles, development constraints, and quality standards |
+| `docs/feature-roadmap.md` | Defines feature scope, dependencies, and implementation sequence |
+| `docs/requirements/traceability.md` | Maps assignment requirements (`QR-###`) to features and tracks implementation and verification |
+
+A shared integration document, `.specify/memory/requirements-integration.md`, defines how these references are used throughout development.
+
+Five Spec Kit skills in `.github/skills/` have been targeted for customization:
+
+- **speckit-specify:** Incorporates roadmap scope and assigned requirements into feature specifications.
+- **speckit-plan:** Maps requirements to technical design decisions.
+- **speckit-tasks:** Ensures requirements have corresponding implementation and verification tasks.
+- **speckit-analyze:** Validates coverage against the roadmap and traceability matrix.
+- **speckit-implement:** Checks completed work against requirements and reports verification evidence.
+
+These customizations are intended to preserve requirements traceability from the original assignment through specification, implementation, and testing.
+
+The coding agent follows the shared integration instructions, while requirements coverage and changes to project-level governance documents remain subject to review and approval.
+
+### Requirements Traceability
+
+Assignment requirements are assigned unique `QR-###` identifiers and mapped to their corresponding features.
+
+Each requirement is tracked through four statuses:
+
+**Not Started → In Progress → Implemented → Verified**
+
+A requirement is considered Verified only when supporting test results or other verification evidence are available.
+
+The original Quantic assignment document remains the authoritative source for mandatory project requirements.
+
+### Development Principles
+
+- Prioritize fulfillment of the Quantic assignment requirements.
+- Use a Python-first, modular architecture.
+- Minimize unnecessary frameworks, infrastructure, and dependencies.
+- Ground HR policy answers in retrieved documents with citations.
+- Use MCP-compliant tool interactions and synthetic employee data.
+- Include automated testing, evaluation, and reproducible deployment.
+- Maintain human review checkpoints throughout development.
+- Preserve requirements traceability across all six features.
+
+This approach combines Spec Kit's structured feature development process with project-level planning and requirements verification, providing a controlled path from assignment requirements to a tested, deployable AI application.

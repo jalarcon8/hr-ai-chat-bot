@@ -8,14 +8,6 @@
     "work_state": "CA"
   },
   {
-    "employee_id": "SYN-002",
-    "name": "Morgan Sample",
-    "role": "Specialist",
-    "department": "Support",
-    "work_arrangement": "remote",
-    "work_state": "OR"
-  },
-  {
     "employee_id": "SYN-003",
     "name": "Rowan Example",
     "role": "Coordinator",

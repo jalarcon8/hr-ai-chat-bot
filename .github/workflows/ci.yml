@@ -60,7 +60,7 @@ jobs:
 
   test:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.evaluation_mode == 'ci_only') && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.evaluation_mode == 'ci_only') }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,39 +68,52 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
+      - name: Report documentation-only change
+        if: ${{ needs.changes.outputs.docs_only == 'true' }}
+        run: echo "Documentation-only change detected; deterministic tests were skipped and this required check reports success."
+
       - name: Checkout repository
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/checkout@v4
 
       - name: Set up Python
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install dependencies
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
       - name: Run Ruff
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: python -m ruff check .
 
       - name: Check MCP imports
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: python -c "import hr_mcp.client, hr_mcp.server"
 
       - name: Check Feature 003 import
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: python -c "import hr_agent"
 
       - name: Run Streamlit AppTest startup
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: python -m pytest tests/test_chat_interface.py -q
         env:
           AGENT_RUN_PROVIDER_SMOKE: "0"
 
       - name: Run Feature 003 MCP integration
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: python -m pytest -q tests/integration/test_agent_mcp.py
         env:
           AGENT_RUN_PROVIDER_SMOKE: "0"
 
       - name: Run pytest
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: python -m pytest -q
         env:
           AGENT_RUN_PROVIDER_SMOKE: "0"

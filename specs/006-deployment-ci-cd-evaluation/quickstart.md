@@ -81,7 +81,7 @@ The workflow must pass on the change before deployment. In GitHub repository set
 These branch-protection and Community Cloud settings are manual evidence; pytest cannot
 verify them. Reuse the current workflow for Ruff, import checks, the stdio MCP integration,
 the named AppTest step, and the full pytest suite. Its separate Ubuntu evaluation job is
-available only through a manual dispatch after the ordinary test matrix passes.
+available only through a manual dispatch on `main`, independently of the test matrix.
 
 ## 4. Deploy and verify one live vertical slice
 
@@ -155,9 +155,9 @@ Neither mode overwrites the checked-in partial results.
 2. Commit and push the approved F006 changes to protected `main`; merge only after the
    existing Ubuntu and Windows CI checks pass.
 3. In **Actions → Python CI → Run workflow**, select `main` and an `evaluation_mode`:
-   `ci_only` (the default) runs only deterministic checks; `diagnostic` runs the single
-   MCP-backed EVAL-001 case; `full_evaluation` runs the 20-case suite without a separate
-   diagnostic. Live modes wait for the test matrix and record the checked-out revision.
+   `ci_only` (the default) runs only deterministic checks; `LLM_diagnostic` runs the single
+   MCP-backed EVAL-001 case; `LLM_evaluation` runs the 20-case suite without a separate
+   diagnostic. Live modes skip the test matrix and record the checked-out revision.
    Obtain review before triggering another live run.
 4. The full suite includes the fixed 10 latency samples and k=3/k=5 retrieval comparison.
    It attempts each case at most once, continuing past HTTP 400 `tool_use_failed` errors. It stops

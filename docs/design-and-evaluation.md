@@ -134,20 +134,20 @@ See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mc
 
 ## CI/CD and Evaluation
 * GitHub Actions setup implemented:
-| Testing activity      | `ci_only` | `diagnostic` | `full_evaluation` |
-|-----------------------|:---------:|:------------:|:-----------------:|
-| Windows and Ubuntu CI | ✓         | ✓            | ✓                 |
-| Ruff                  | ✓         | ✓            | ✓                 |
-| Live Groq requests    | —         | ✓            | ✓                 |
-| Single diagnostic case| —         | ✓            | —                 |
-| 20-case evaluation set| —         | —            | ✓                 |
-| Retrieval comparison  | —         | —            | ✓                 |
+| Activity               | `ci_only` | `LLM_diagnostic` | `LLM_evaluation` |
+|------------------------|:---------:|:------------:|:-----------------:|
+| Windows and Ubuntu CI  | ✓         | —            | —                 |
+| Ruff                   | ✓         | —            | —                 |
+| Live Groq requests     | —         | ✓            | ✓                 |
+| Single diagnostic case | —         | ✓            | —                 |
+| 20-case evaluation set | —         | —            | ✓                 |
+| Retrieval comparison   | —         | —            | ✓                 |
 
 * CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu (ci_only). Succesful checks allows the changes to be merged into the protected main branch.
-   * The intent of the automated CI testing is to endure the software is working
-* The diagnostic and full_evaluation workflow options are meant to be run manually to isolate testing LLM components 
-  * The intent of the diagnostic workflow is to test out whether the LLM model is working in general. This was meant to be used during active development and to invest minimally before doing a full evaluatio
-  * The intent of the full_evaluation is to be run at the end of an active development cycle when the focus is on LLM performance rather than software functionality
+   * The intent of the automated CI testing is to ensure the software is working
+* The LLM_diagnostic and LLM_evaluation workflow options are meant to be run manually on an ad-hoc basis with the overall intent to do limit how much LLM's are called to manage resource use
+  * Diagnostic workflow is to spot check whether the LLM model is working in general.
+  * LLM_evaluation is to be run at the end of an active development cycle when the focus is on LLM performance rather than software functionality
 * CD - Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud 
 
 ## Reasoning for Design Decisions

@@ -44,10 +44,13 @@ jobs:
           changed=""
           # Unknown base (new branch, forced push, detection error) keeps full CI.
           if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            if changed="$(git diff --name-only "$BASE_SHA" "$GITHUB_SHA")" && [ -n "$changed" ]; then
-              # Allowlist: README.md plus Markdown under docs/ and specs/ only.
-              # corpus/, data/, evaluation/, and test fixtures stay functional.
-              if ! printf '%s\n' "$changed" | grep -Evq '^(README\.md|docs/.+\.md|specs/.+\.md)$'; then
+            if changed="$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA")" && [ -n "$changed" ]; then
+              # Allowlist: README.md, Markdown under docs/ and specs/, evaluation
+              # Markdown reports, archived evidence, and generated evaluation
+              # outputs (results, scores, metrics, retrieval comparisons, evidence
+              # manifests). run_evaluation.py, cases.json, corpus/, data/, test
+              # fixtures, and any unrecognized path stay functional.
+              if ! printf '%s\n' "$changed" | grep -Evq '^(README\.md|docs/.+\.md|specs/.+\.md|evaluation/[^/]+\.md|evaluation/evidence/.+|evaluation/results\.jsonl|evaluation/retrieval_comparison\.json|evaluation/[^/]+-(scores|metrics|evidence-manifest)\.json)$'; then
                 docs_only=true
               fi
             fi

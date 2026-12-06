@@ -21,8 +21,46 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect documentation-only changes
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    outputs:
+      docs_only: ${{ steps.filter.outputs.docs_only }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: filter
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          docs_only=false
+          changed=""
+          # Unknown base (new branch, forced push, detection error) keeps full CI.
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            if changed="$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA")" && [ -n "$changed" ]; then
+              # Allowlist: README.md, Markdown under docs/ and specs/, evaluation
+              # Markdown reports, archived evidence, and generated evaluation
+              # outputs (results, scores, metrics, retrieval comparisons, evidence
+              # manifests). run_evaluation.py, cases.json, corpus/, data/, test
+              # fixtures, and any unrecognized path stay functional.
+              if ! printf '%s\n' "$changed" | grep -Evq '^(README\.md|docs/.+\.md|specs/.+\.md|evaluation/[^/]+\.md|evaluation/evidence/.+|evaluation/results\.jsonl|evaluation/retrieval_comparison\.json|evaluation/[^/]+-(scores|metrics|evidence-manifest)\.json)$'; then
+                docs_only=true
+              fi
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          printf 'docs_only=%s\nchanged files:\n%s\n' "$docs_only" "${changed:-<unavailable>}"
+
   test:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.evaluation_mode == 'ci_only' }}
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.evaluation_mode == 'ci_only') && needs.changes.outputs.docs_only != 'true' }}
     strategy:
       fail-fast: false
       matrix:

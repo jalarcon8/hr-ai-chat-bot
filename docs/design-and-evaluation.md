@@ -133,22 +133,24 @@ See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mc
 | Deployment | Streamlit Community Cloud; same-service MCP stdio subprocess
 
 ## CI/CD and Evaluation
-* GitHub Actions setup implemented:
-| Activity               | `ci_only` | `LLM_diagnostic` | `LLM_evaluation` |
-|------------------------|:---------:|:------------:|:-----------------:|
-| Windows and Ubuntu CI  | ✓         | —            | —                 |
-| Ruff                   | ✓         | —            | —                 |
-| Live Groq requests     | —         | ✓            | ✓                 |
-| Single diagnostic case | —         | ✓            | —                 |
-| 20-case evaluation set | —         | —            | ✓                 |
-| Retrieval comparison   | —         | —            | ✓                 |
 
 * CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu (ci_only). Succesful checks allows the changes to be merged into the protected main branch.
    * The intent of the automated CI testing is to ensure the software is working
 * The LLM_diagnostic and LLM_evaluation workflow options are meant to be run manually on an ad-hoc basis with the overall intent to do limit how much LLM's are called to manage resource use
   * Diagnostic workflow is to spot check whether the LLM model is working in general.
-  * LLM_evaluation is to be run at the end of an active development cycle when the focus is on LLM performance rather than software functionality
+  * LLM_evaluation is to be run at the end of an active development cycle when the focus is on LLM performance (including the 20 question evaluation set) rather than software functionality
 * CD - Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud 
+
+### Summary of testing workflows
+
+| Activity | ci_only | LLM_diagnostic | LLM_evaluation |
+|:---------|:-------:|:--------------:|:--------------:|
+| Windows and Ubuntu CI | ✓ | — | — |
+| Ruff | ✓ | — | — |
+| Live Groq requests | — | ✓ | ✓ |
+| Single diagnostic case | — | ✓ | — |
+| 20-case evaluation set | — | — | ✓ |
+| Retrieval comparison   | — | — | ✓ |
 
 ## Reasoning for Design Decisions
 * **Request handling**: One long-lived MCP subprocess/session avoids per-tool initialization.

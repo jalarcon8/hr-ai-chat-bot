@@ -69,7 +69,7 @@ jobs:
   live-evaluation:
     name: F006 live evaluation
     env:
-      AGENT_MODEL_NAME: "openai/gpt-oss-120b"
+      AGENT_MODEL_NAME: "qwen/qwen3.8-27b"
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.evaluation_mode != 'ci_only' && github.ref == 'refs/heads/main' }}
     needs: test
     runs-on: ubuntu-latest

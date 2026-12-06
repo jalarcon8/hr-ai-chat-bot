@@ -13,8 +13,8 @@ on:
         type: choice
         options:
           - ci_only
-          - diagnostic
-          - full_evaluation
+          - LLM_diagnostic
+          - LLM_evaluation
         default: ci_only
 
 permissions:
@@ -22,6 +22,7 @@ permissions:
 
 jobs:
   test:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.evaluation_mode == 'ci_only' }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,8 +71,7 @@ jobs:
     name: F006 live evaluation
     env:
       AGENT_MODEL_NAME: "qwen/qwen3.8-27b"
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.evaluation_mode != 'ci_only' && github.ref == 'refs/heads/main' }}
-    needs: test
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.evaluation_mode == 'LLM_diagnostic' || inputs.evaluation_mode == 'LLM_evaluation') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -103,7 +103,7 @@ jobs:
         run: python evaluation/run_evaluation.py --validate-only
 
       - name: Run one MCP-backed diagnostic case
-        if: ${{ inputs.evaluation_mode == 'diagnostic' }}
+        if: ${{ inputs.evaluation_mode == 'LLM_diagnostic' }}
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AGENT_TRACE_PATH: ${{ runner.temp }}/f006-evaluation/agent-traces.jsonl
@@ -115,7 +115,7 @@ jobs:
             | tee "$RUNNER_TEMP/f006-evaluation/diagnostic.log"
 
       - name: Run bounded 20-case evaluation
-        if: ${{ inputs.evaluation_mode == 'full_evaluation' }}
+        if: ${{ inputs.evaluation_mode == 'LLM_evaluation' }}
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AGENT_TRACE_PATH: ${{ runner.temp }}/f006-evaluation/agent-traces.jsonl

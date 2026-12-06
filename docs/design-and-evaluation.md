@@ -132,15 +132,15 @@ See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mc
 | CI/CD | GitHub Actions |
 | Deployment | Streamlit Community Cloud; same-service MCP stdio subprocess
 
-## CI/CD
+## CI/CD and Evaluation
 * CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu. Succesful checks allows the changes to be merged into the protected main branch.
   * There are two distinct testing workflows set up: automated CI testing and manually triggered live evaluation.
-    * The live evaluation is used to separate the dependency on an external LLM provider, which introduces rate limits, nondeterministic responses, and potential API failures. This helps manage the LLM usage which is limited due to using free-tier resourcesOnce the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud
-* 
+    * The intent of the automated CI testing is to endure the software is working
+    * The intent of the live evaluation is to explicitly test functionality using LLM resources to limit the consumption and separate out the LLM dependency.
+  * With these two testing workflows in mind, the intent is to always run certain baseline tests ensuring the application is stable, and running the live test on an ad-hoc basis when the desire is to test the LLM capability itself 
+  * Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud## Reasoning for Design Decisions
 
-* 
-## Reasoning for Design Decisions
-- **Orchestration:** existing typed Python agent and session bridge fit Streamlit's synchronous
+  * - **Orchestration:** existing typed Python agent and session bridge fit Streamlit's synchronous
   request handling. One long-lived MCP subprocess/session avoids per-tool initialization.
   Default bound: three executed tool calls per request, sequential rather than parallel.
 - **MCP:** stdio keeps discovery, validation and actual tool invocation inside the free-tier

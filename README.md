@@ -7,7 +7,7 @@ This project develops an AI-powered HR chatbot as part of the Quantic AI Enginee
 The application uses a fictional company's HR policies and synthetic employee data to demonstrate grounded question answering, tool integration, and automated workflows.
 
 
-## Deployment and final delivery status
+## Deployment and Final Delivery Status
 
 - Deployed application: <https://hr-ai-chat-bot-jonathan-alarcon.streamlit.app/>
 - Repository: <https://github.com/jalarcon8/hr-ai-chat-bot>
@@ -38,6 +38,7 @@ Delivery documents:
 [demo/submission checklist](docs/demo-checklist.md),
 and [requirements traceability](docs/requirements/traceability.md).
 
+[![Python CI](https://github.com/jalarcon8/hr-ai-chat-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/jalarcon8/hr-ai-chat-bot/actions/workflows/ci.yml)
 
 ## System Architecture and Technology Stack
 See [design and evaluation](docs/design-and-evaluation.md)

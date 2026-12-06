@@ -1,33 +1,146 @@
 # Design and Evaluation
 
-## Architecture
+## System Architecture & Technology Stack
 
-```text
-Browser -> Streamlit (src/hr_app/app.py)
-              -> AgentSession -> HRAgent -> Groq chat/tool calling
-                                   |
-                                   v
-                              MCPClient
-                                   | stdio, one same-service subprocess
-                                   v
-                       FastMCP (hr_mcp.server)
-                         |                 |
-                  policy search       synthetic JSON data
-                         |             employee / PTO
-                  MiniLM embeddings
-                         |
-                   local FAISS index
+### High Level Architecture
+
+
+
+```mermaid
+flowchart TD
+    P["Presentation Layer<br/>User request / Final response"]
+    O["Orchestration Layer<br/>Manage context and control flow"]
+    R["Reasoning Layer<br/>Reason, evaluate, decide"]
+    T["Tool Layer<br/>Execute MCP tools"]
+
+    %% Presentation and orchestration interaction
+    P <-->|Request / Response| O
+
+    %% Orchestration and reasoning interaction
+    O <-->|Context / Decision| R
+
+    %% Invisible link to maintain vertical layout
+    R ~~~ T
+
+    %% Tool execution and feedback loop
+    O -->|Execute tool| T
+    T -->|Return tool results| O
+
+    class P,O neutral
+    class R,T agentic
 ```
+
+The HR AI Chatbot uses a layered architecture consisting of
+a Streamlit frontend, agent orchestration, MCP tools,
+and local knowledge storage.
+
+### Detailed Architecture
+```mermaid
+flowchart TB
+    User["Employee"]
+    subgraph Presentation["Presentation Layer"]
+        UI["Streamlit app<br/>questions, employee context,<br/>chat and confirmations"]
+    end
+    subgraph Orchestration["Orchestration Layer"]
+        Session["AgentSession"]
+        Agent["HRAgent<br/>tool discovery, validation,<br/>bounded sequential execution"]
+        Client["MCPClient"]
+    end
+    subgraph Reasoning["Reasoning Layer"]
+        Adapter["GroqLLMClient"]
+        LLM["Groq API"]
+    end
+    subgraph Tools["Tool Layer"]
+        Server["FastMCP server<br/>stdio subprocess"]
+        Policy["Policy search / section tools"]
+        HR["Employee / PTO tools"]
+        Compliance["Compliance check"]
+        Draft["Email draft"]
+        RAG["Local embeddings + FAISS"]
+        Corpus["Policy corpus"]
+        Data["Synthetic JSON data"]
+    end
+
+    User --> UI
+    UI --> Session
+    Session --> Agent
+    Agent <--> Adapter
+    Adapter <--> LLM
+    Agent --> Client
+    Client <-->|"MCP over stdio"| Server
+    Server --> Policy
+    Server --> HR
+    Server --> Compliance
+    Server --> Draft
+    Policy --> RAG
+    RAG --> Corpus
+    HR --> Data
+    Compliance --> RAG
+    Server -->|"tool results"| Client
+    Client --> Agent
+    Agent -->|"answer, citations, status, trace"| UI
+```
+
+### Presentation Layer
+The presentation layer which is responsible for providing the user a front-end interface; implemented as a Streamlit application.
+
+The Streamlit app collects the user’s question and optional synthetic employee ID, then displays the response, citations, status, tool activity, and a filtered operational trace. It also manages chat history and explicit confirmation or cancellation of email drafts. The Groq secret is bridged from Streamlit secrets to the application environment. (app.py)
+
+### Orchestration Layer
+The orchestration layer which is responsible for coordination the agentic loop; Implemented as three areas:
+* AgentSession acts as the interface with the front-end
+*  HRAgent acts as the interface with the Reasonsing layer, as well as enforces constraints
+* MCP Client which interfaces with the Tool layer
+
+AgentSession maintains the asynchronous agent and MCP connection for a UI session. HRAgent discovers tools, provides supported tool schemas to the model, validates tool arguments and employee context, executes calls sequentially through MCPClient, and assembles the final answer and citations. (runtime.py, agent.py, client.py)
+
+### Reasoning Layer
+Reasoning Layer is responsible for the planning and decision logic that produces actionable outputs. Implemented as a call to an LLM using the Groq LLM provider.
+
+The Streamlit app collects the user’s question and optional synthetic employee ID, then displays the response, citations, status, tool activity, and a filtered operational trace. It also manages chat history and explicit confirmation or cancellation of email drafts. The Groq secret is bridged from Streamlit secrets to the application environment. (app.py)## 
+
+### Tool Layer
+Responsible for external actions and retrieval; their outputs feed back into state.
+* Implemented as a FastMCP server with six tools:
+  * two leverage the RAG system
+    * The RAG system is implemented with a MiniLM embedding model, and indexed and stored in a FAISS vector database 
+  * two are looking up structured data for the test employees
+  * two are using business logic or performing specific actions that don't require looking up any documents or data
+      				
+A local FastMCP server exposes tools for policy search, exact policy sections, employee profiles, PTO balances, a bounded compliance check, and email-draft generation. Policy search uses the local embedding model and FAISS index; profile and PTO lookups use synthetic JSON data. The highlighted tools.py implements compliance evidence checking and draft creation. Drafting does not send an email. (server.py, policy.py, index.py, data.py)
 
 The LLM chooses one tool per completion; the agent validates and invokes it through MCP,
 then supplies its result to the next completion. There is no direct RAG bypass for policy
 answers, external HR integration, paid database, or second provider. MCP discovers six
 tools; the agent exposes the existing supported subset of five to Groq (`get_policy_section`
-remains an MCP developer tool). See the [tool schemas and envelopes](../specs/002-mcp-tool-integration/contracts/mcp-tools.md).
+remains an MCP developer tool). 
 
-## Why these choices
+See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mcp-tools.md) for more details
 
-- **Orchestration:** existing typed Python agent and session bridge fit Streamlit's synchronous
+### Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming language | Python |
+| User interface | Streamlit |
+| AI orchestration | Python with LLM tool calling |
+| Document retrieval | RAG with FAISS |
+| Embeddings | MiniLM Sentence Transformers |
+| Tool integration | FastMCP |
+| Employee data | Synthetic JSON |
+| Testing | pytest |
+| CI/CD | GitHub Actions |
+| Deployment | Streamlit Community Cloud; same-service MCP stdio subprocess
+
+## CI/CD and Evaluation
+* CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu. Succesful checks allows the changes to be merged into the protected main branch.
+  * There are two distinct testing workflows set up: automated CI testing and manually triggered live evaluation.
+    * The intent of the automated CI testing is to endure the software is working
+    * The intent of the live evaluation is to explicitly test functionality using LLM resources to limit the consumption and separate out the LLM dependency.
+  * With these two testing workflows in mind, the intent is to always run certain baseline tests ensuring the application is stable, and running the live test on an ad-hoc basis when the desire is to test the LLM capability itself 
+  * Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud## Reasoning for Design Decisions
+
+  * - **Orchestration:** existing typed Python agent and session bridge fit Streamlit's synchronous
   request handling. One long-lived MCP subprocess/session avoids per-tool initialization.
   Default bound: three executed tool calls per request, sequential rather than parallel.
 - **MCP:** stdio keeps discovery, validation and actual tool invocation inside the free-tier

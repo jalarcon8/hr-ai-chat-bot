@@ -139,14 +139,13 @@ not a provider failure. If a hosted smoke request fails:
 
 **Paused.** The Ubuntu suite has two completed ungraded answers, one provider failure and
 17 unattempted cases. The later isolated hosted EVAL-003 returned clarification without
-policy search and failed the diagnostic gate. Do not dispatch another diagnostic or the
-full suite to fill missing evidence. Read the [archived results](../../evaluation/final-report.md)
+policy search and failed the then-required diagnostic gate. Do not dispatch another diagnostic
+or the full suite to fill missing evidence. Read the [archived results](../../evaluation/final-report.md)
 without making provider requests. The following steps document the existing runner only.
 
 The local partial attempt is recorded in `evaluation/results.md` and must remain intact. The
-existing CI workflow provides a clean Ubuntu run that performs one MCP-backed diagnostic
-case before the bounded evaluation. The diagnostic and full suite use separate output files;
-the job does not overwrite the checked-in partial results.
+existing CI workflow offers a separate MCP-backed diagnostic or a full evaluation on Ubuntu.
+Neither mode overwrites the checked-in partial results.
 
 - k=3 source recall: 16/24 (66.7%).
 - k=5 source recall: 17/24 (70.8%).
@@ -155,33 +154,25 @@ the job does not overwrite the checked-in partial results.
    as an Actions secret. Do not put its value in workflow inputs, source, or logs.
 2. Commit and push the approved F006 changes to protected `main`; merge only after the
    existing Ubuntu and Windows CI checks pass.
-3. In **Actions → Python CI → Run workflow**, select `main` and set
-   `run_live_evaluation` to `true`. Leave `diagnostic_only=true` (the default) while
-   investigating the provider failure; obtain review before triggering another live run.
-   The workflow checks out and records that exact commit, waits for the existing test
-   matrix, then runs only the selected `diagnostic_case` (default `EVAL-001`).
-   For the authorized isolated remote-work investigation, set
-   `diagnostic_case=EVAL-003` and keep `diagnostic_only=true`. This does not run
-   `EVAL-001` or the full suite. Dispatch it once after the selector change is merged;
-   preserve its artifact separately from previous runs and stop for review.
-   The equivalent runner option is
-   `--diagnostic --diagnostic-case EVAL-003 --output-dir <new-output-directory>`.
-   Unknown IDs or cases without a required MCP tool are rejected before live execution;
-   `--diagnostic-case` cannot be combined with `--live` or `--validate-only`.
-4. If the diagnostic fails or does not successfully complete its required MCP search, the
-   full evaluation step is skipped. The artifact still includes the diagnostic result/log,
-   sanitized MCP/agent traces, and checkout revision. `agent-traces.jsonl` retains safe
+3. In **Actions → Python CI → Run workflow**, select `main` and an `evaluation_mode`:
+   `ci_only` (the default) runs only deterministic checks; `diagnostic` runs the single
+   MCP-backed EVAL-001 case; `full_evaluation` runs the 20-case suite without a separate
+   diagnostic. Live modes wait for the test matrix and record the checked-out revision.
+   Obtain review before triggering another live run.
+4. The full suite includes the fixed 10 latency samples and k=3/k=5 retrieval comparison.
+   It attempts each case at most once, continuing past HTTP 400 `tool_use_failed` errors. It stops
+   on fatal provider errors or after three other provider/operational failures, and stops if
+   a provider diagnostic is unavailable. Failed cases make the job fail even when all cases
+   are attempted. Results and the attempt journal are retained. For a local `--live` run,
+   configure `AGENT_TRACE_PATH` so fatal provider errors can be identified.
+5. The diagnostic and full suite each upload artifacts even on failure. Traces retain safe
    provider categories, HTTP status, and allowlisted codes, never raw provider messages.
    Do not rerun after a failure without review or assume quota/credential failure.
-5. Only when separately approved, set `diagnostic_only=false`. If the diagnostic succeeds,
-   the runner then executes the existing 20 cases sequentially,
-   including the fixed 10 latency samples and k=3/k=5 retrieval comparison. It does not retry
-   cases. It reports attempted, completed, provider-failed, operational-failed, and unrun
-   counts separately; an incomplete run has a failing job status but its outputs are retained.
-6. Download the `f006-evaluation-<commit-sha>` Actions artifact. Review `diagnostic.jsonl`,
+6. Download the `f006-evaluation-<run-id>-<attempt>-<commit-sha>` Actions artifact. Review `diagnostic.jsonl`,
    `diagnostic.log`, `mcp-traces.jsonl`, `agent-traces.jsonl`, `results.jsonl`, `results.md`,
    `retrieval_comparison.json`, `evaluation.log`, and the recorded revision files. The
-   workflow artifact contains no API key. Suite outputs are absent for diagnostic-only runs.
+   workflow artifact contains no API key. Suite outputs are absent for diagnostic-only runs,
+   and diagnostic outputs are absent for full-suite runs.
 7. Manually score groundedness and citation accuracy against the case evidence/rubric.
    Score tool selection, workflow completion, escalation/clarification, and action safety
    from expected outcomes and the returned safe trace. Report numerator, denominator, and

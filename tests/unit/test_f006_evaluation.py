@@ -418,7 +418,9 @@ def test_live_evaluation_output_dir_preserves_existing_results(tmp_path, monkeyp
     cases = _valid_cases()
     monkeypatch.setattr(evaluation, "load_cases", lambda: cases)
     monkeypatch.setattr(
-        evaluation, "_live_config", lambda: SimpleNamespace(model_provider="groq", model_name="test-model")
+        evaluation, "_live_config", lambda: SimpleNamespace(
+            model_provider="groq", model_name="test-model", trace_path=tmp_path / "trace.jsonl"
+        )
     )
     monkeypatch.setattr(evaluation, "_git_revision", lambda: "abc123")
     monkeypatch.setattr(
@@ -466,6 +468,97 @@ def test_live_evaluation_output_dir_preserves_existing_results(tmp_path, monkeyp
     assert (output_dir / "results.jsonl").exists()
     assert (output_dir / "retrieval_comparison.json").exists()
     assert report_paths == [output_dir / "results.md"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "expected_attempts", "reason"),
+    [
+        ({"http_status": 400, "provider_error_code": "tool_use_failed"}, 20, None),
+        ({"http_status": 401}, 2, "fatal_provider_error"),
+        ({"http_status": 429}, 2, "fatal_provider_error"),
+        ({"http_status": 500}, 4, "failure_limit"),
+    ],
+)
+def test_full_evaluation_records_cases_and_applies_coverage_failure_bounds(
+    tmp_path, monkeypatch, failure, expected_attempts, reason
+):
+    cases = load_cases()
+    trace = tmp_path / "agent.jsonl"
+    monkeypatch.setattr(
+        evaluation, "_live_config",
+        lambda: SimpleNamespace(model_name="test-model", trace_path=trace),
+    )
+    monkeypatch.setattr(evaluation, "_git_revision", lambda: "sha")
+    monkeypatch.setattr(
+        evaluation, "Settings",
+        SimpleNamespace(from_environment=lambda: SimpleNamespace(
+            embedding_model="model", embedding_revision=None,
+        )),
+    )
+    monkeypatch.setattr(evaluation, "SentenceTransformerEmbedder", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        evaluation, "run_retrieval_comparison",
+        lambda *_args, **_kwargs: {
+            "source_recall_at_3": 0.0, "source_recall_at_5": 0.0,
+            "cases_with_expected_sources": 0, "expected_source_count": 0,
+            "matched_source_counts": {"3": 0, "5": 0},
+        },
+    )
+    monkeypatch.setattr(evaluation.time, "sleep", lambda _delay: None)
+    attempted = []
+
+    class Session:
+        def __init__(self, _config):
+            pass
+
+        def process_request(self, request, context=None):
+            attempted.append(request)
+            if len(attempted) == 1:
+                return AgentResponse(answer="Synthetic answer", status="answered")
+            with trace.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"events": [{"provider_diagnostic": failure}]}) + "\n")
+            raise AgentRuntimeError("llm_request_failed")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(evaluation, "AgentSession", Session)
+    assert evaluation.run_live_evaluation(tmp_path) is False
+    rows = [
+        json.loads(line) for line in (tmp_path / "results.jsonl").read_text().splitlines()
+    ]
+    assert len(attempted) == len(set(attempted)) == len(rows) == expected_attempts
+    assert [row["case_id"] for row in rows] == [
+        case["case_id"] for case in cases[:expected_attempts]
+    ]
+    assert rows[0]["outcome"] == "completed"
+    assert all(row["outcome"] == "provider_failure" for row in rows[1:])
+    assert rows[-1].get("evaluation_stop_reason") == reason
+    report = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert ("all planned cases attempted" if reason is None else reason) in report
+
+
+def test_full_evaluation_requires_trace_before_starting_session(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        evaluation, "_live_config",
+        lambda: SimpleNamespace(model_name="test-model", trace_path=None),
+    )
+    monkeypatch.setattr(evaluation, "AgentSession", lambda _config: pytest.fail("live session"))
+    with pytest.raises(ValueError, match="AGENT_TRACE_PATH"):
+        evaluation.run_live_evaluation(tmp_path)
+
+
+def test_full_evaluation_refuses_to_repeat_an_interrupted_attempt(tmp_path, monkeypatch):
+    (tmp_path / "coverage-attempts.jsonl").write_text(
+        '{"case_id":"EVAL-001","state":"started"}\n', encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        evaluation, "_live_config",
+        lambda: SimpleNamespace(model_name="test-model", trace_path=tmp_path / "trace.jsonl"),
+    )
+    monkeypatch.setattr(evaluation, "AgentSession", lambda _config: pytest.fail("live session"))
+    with pytest.raises(FileExistsError, match="refusing to repeat"):
+        evaluation.run_live_evaluation(tmp_path)
 
 
 @pytest.mark.parametrize("coverage_first", [False, True])

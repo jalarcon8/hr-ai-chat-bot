@@ -553,10 +553,7 @@ def _write_report(
     workflow_passed, workflow_scored = _metric_summary(rows, "workflow_completion")
     tool_passed, tool_scored = _metric_summary(rows, "tool_selection")
     category_counts = Counter(case["category"] for case in cases)
-    failure_rows = [
-        row for row in rows if row["outcome"] in {"provider_failure", "operational_failure"}
-    ]
-    first_failure = failure_rows[0] if failure_rows else None
+    stop_row = rows[-1] if rows and rows[-1].get("evaluation_stop_reason") else None
     operational_label = "operational failure" if outcomes["operational_failure"] == 1 else "operational failures"
     recall_3 = retrieval["source_recall_at_3"]
     recall_5 = retrieval["source_recall_at_5"]
@@ -575,11 +572,10 @@ def _write_report(
             f"{outcomes['operational_failure']} {operational_label}; {not_run} not run."
         ),
         (
-            f"- Stop reason: {first_failure['case_id']} ended as "
-            f"{first_failure['outcome']} ({first_failure['failure_code']}) after "
-            f"{first_failure['duration_ms']:.2f} ms."
-            if first_failure
-            else "- Stop reason: all planned cases completed."
+            f"- Stop reason: {stop_row['evaluation_stop_reason']} at {stop_row['case_id']} "
+            f"({stop_row['failure_code']}) after {stop_row['duration_ms']:.2f} ms."
+            if stop_row
+            else "- Stop reason: all planned cases attempted."
         ),
         f"- Categories: {', '.join(f'{category}={category_counts[category]}' for category in sorted(category_counts))}.",
         f"- Workflow status match: {workflow_passed}/{workflow_scored} scored.",
@@ -727,10 +723,13 @@ def run_live_evaluation(output_dir: Path | None = None) -> bool:
     )
     report_path = output_dir / REPORT_PATH.name if output_dir is not None else REPORT_PATH
     results_path.parent.mkdir(parents=True, exist_ok=True)
-    if results_path.exists():
+    if results_path.exists() or (results_path.parent / "coverage-attempts.jsonl").exists():
         raise FileExistsError(
-            f"{results_path} already exists; refusing to repeat or overwrite the bounded run."
+            f"Results or attempt journal already exists in {results_path.parent}; "
+            "refusing to repeat or overwrite the bounded run."
         )
+    if config.trace_path is None:
+        raise ValueError("AGENT_TRACE_PATH is required for fatal provider-error detection.")
 
     revision = _git_revision()
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid4().hex[:8]
@@ -751,6 +750,9 @@ def run_live_evaluation(output_dir: Path | None = None) -> bool:
             code_revision=revision,
             model_id=config.model_name,
             output_path=results_path,
+            continue_on_failure=True,
+            provider_trace_path=config.trace_path,
+            coverage_first=True,
         )
     finally:
         session.close()

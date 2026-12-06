@@ -133,18 +133,26 @@ See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mc
 | Deployment | Streamlit Community Cloud; same-service MCP stdio subprocess
 
 ## CI/CD and Evaluation
-* CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu. Succesful checks allows the changes to be merged into the protected main branch.
-  * There are two distinct testing workflows set up: automated CI testing and manually triggered live evaluation.
-    * The intent of the automated CI testing is to endure the software is working
-    * The intent of the live evaluation is to explicitly test functionality using LLM resources to limit the consumption and separate out the LLM dependency.
-  * With these two testing workflows in mind, the intent is to always run certain baseline tests ensuring the application is stable, and running the live test on an ad-hoc basis when the desire is to test the LLM capability itself 
-  * Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud## Reasoning for Design Decisions
+* GitHub Actions setup implemented:
+| Testing activity      | `ci_only` | `diagnostic` | `full_evaluation` |
+|-----------------------|:---------:|:------------:|:-----------------:|
+| Windows and Ubuntu CI | ✓         | ✓            | ✓                 |
+| Ruff                  | ✓         | ✓            | ✓                 |
+| Live Groq requests    | —         | ✓            | ✓                 |
+| Single diagnostic case| —         | ✓            | —                 |
+| 20-case evaluation set| —         | —            | ✓                 |
+| Retrieval comparison  | —         | —            | ✓                 |
 
-  * - **Orchestration:** existing typed Python agent and session bridge fit Streamlit's synchronous
-  request handling. One long-lived MCP subprocess/session avoids per-tool initialization.
-  Default bound: three executed tool calls per request, sequential rather than parallel.
-- **MCP:** stdio keeps discovery, validation and actual tool invocation inside the free-tier
-  service; no separately hosted endpoint or network authentication subsystem is required.
+* CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu (ci_only). Succesful checks allows the changes to be merged into the protected main branch.
+   * The intent of the automated CI testing is to endure the software is working
+* The diagnostic and full_evaluation workflow options are meant to be run manually to isolate testing LLM components 
+  * The intent of the diagnostic workflow is to test out whether the LLM model is working in general. This was meant to be used during active development and to invest minimally before doing a full evaluatio
+  * The intent of the full_evaluation is to be run at the end of an active development cycle when the focus is on LLM performance rather than software functionality
+* CD - Once the branch is merged to main, it triggers and automatic application deployment through Streamlit Community Cloud 
+
+## Reasoning for Design Decisions
+* **Request handling**: One long-lived MCP subprocess/session avoids per-tool initialization.
+tier service; no separately hosted endpoint or network authentication subsystem is required.
 - **Schemas:** typed MCP inputs and structured result envelopes separate found, not-found,
   indeterminate and operational failure. Strict arguments and employee-context consistency
   prevent a model from silently selecting another employee.

@@ -136,6 +136,7 @@ See the [tool schemas and envelopes](specs/002-mcp-tool-integration/contracts/mc
 
 * CI is implemented using GitHub actions which validates the commited code onto the branch through automated linting and testing accross Windows and Ubuntu (ci_only). Succesful checks allows the changes to be merged into the protected main branch.
    * The intent of the automated CI testing is to ensure the software is working
+   * There is also an automated test the checks for documentation-only changes with skips then skips the typical ci_only tests; this was to eliminate unnecessary testing when psuhing updates to documentation vs running code
 * The LLM_diagnostic and LLM_evaluation workflow options are meant to be run manually on an ad-hoc basis with the overall intent to do limit how much LLM's are called to manage resource use
   * Diagnostic workflow is to spot check whether the LLM model is working in general.
   * LLM_evaluation is to be run at the end of an active development cycle when the focus is on LLM performance (including the 20 question evaluation set) rather than software functionality
